@@ -1,7 +1,7 @@
 ===============================================================================
   FUNCTION & OUTPUT GUIDE — NeXAS Script Tool (run_gui.bat / gui.py)
   Game: D.C.4 ~Da Capo 4~ Fortunate Departures (Switch / Recomp / Emulator)
-  [Indonesian: Read_Me_output.text | English: Read_Me_output_en.text]
+  [Indonesian: Read_Me_output.txt | English: Read_Me_output_en.txt]
 ===============================================================================
 
 General Notes:
