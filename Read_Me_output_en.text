@@ -124,8 +124,9 @@ Button Functions & Outputs:
 -------------------------------------------------------------------------------
 TAB 4: Scenario & Notifikasi (Scenario Titles & Notifications)
 -------------------------------------------------------------------------------
-Purpose: Manage 3 notification/title sources in one place:
+Purpose: Manage 4 notification/title sources in one place:
   - Scenario Mode titles (System/replaytitle.png + replaytitle.spm)
+  - Music / BGM Mode titles (System/bgmname + playbgmname + bgmtitle .png/.spm)
   - Red error notifications & green info toasts in system scripts (.binu8)
   - Bottom-left green toasts & system errors in ExeFS (main)
 
@@ -143,6 +144,7 @@ Path Settings (default -> customizable manually):
                                  010081E0161B2000
   * Extra Copies (;)           : optional extra mirror folders.
 - Scenario Titles CSV          : defaults to scratch/scenario_titles.csv.
+- Music / BGM Titles CSV       : defaults to scratch/bgm_titles.csv.
 - System Notifications CSV     : defaults to scratch/system_notifications.csv.
 - Script_Mod Output Folder     : defaults to romfs/Script_Mod.
 - ExeFS Source / CSV / Output  : defaults to scratch/exefs_dump,
@@ -172,7 +174,19 @@ Button Functions & Outputs:
    - <Target Patch Folder>/romfs/System/replaytitle.png & replaytitle.spm
    - (+ SwitchRECOMP / Eden / Extra Copies if enabled)
 
-3. Extract Notif -> CSV
+3. Extract BGM -> CSV & Build BGM PNG+SPM
+   - Extract BGM -> CSV exports all 38 Music Mode tracks from bgm.datu8 +
+     musicmode.datu8 into scratch/bgm_titles.csv (auto-filled when bgm.datu8
+     translations already exist).
+   - Build BGM PNG+SPM renders all 38 track titles using original game colors:
+     * bgmname.png & playbgmname.png (+ .spm): solid WHITE text with a 2px
+       BLUE outline (#548BFE) for the blue list bars and pink active bar.
+     * bgmtitle.png (+ .spm): left-aligned DARK INDIGO text (#2519C0) for the
+       bottom white player bar.
+     Outputs: png_work/edited/, scratch/bgm_title_out/, <Patch>/romfs/System/,
+     (+ SwitchRECOMP Pemutar Musik / Eden / Extra Copies if enabled).
+
+4. Extract Notif -> CSV
    Extracts strings from the 5 non-story system scripts (replaymode.binu8,
    eventmode.binu8, title.binu8, system.binu8, k_system - kopi-.binu8) with
    category labels (Red Error / Green Bottom-Left Toast / System Menu).

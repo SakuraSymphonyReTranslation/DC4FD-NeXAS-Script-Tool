@@ -27,6 +27,7 @@ TID = '010081E0161B2000'
 SPM_MAGIC = b'SPM VER-2.02\x00'
 
 DEFAULT_SCENARIO_CSV = BASE / 'scratch' / 'scenario_titles.csv'
+DEFAULT_BGM_CSV = BASE / 'scratch' / 'bgm_titles.csv'
 DEFAULT_SYSNOTIF_CSV = BASE / 'scratch' / 'system_notifications.csv'
 DEFAULT_SYS_SCRIPTS = (
     'replaymode.binu8',
@@ -118,11 +119,10 @@ def find_font_path(custom_font: str | None = None) -> str:
 # =====================================================================
 # 1. SPM VER-2.02 Parser / Builder (khusus struktur replaytitle.spm)
 # =====================================================================
-def parse_replaytitle_spm(data: bytes) -> dict:
-    """Parse replaytitle.spm secara lossless."""
+def parse_spm_pages(data: bytes) -> dict:
+    """Parse halaman & ekor biner SPM VER-2.02 secara generik & lossless."""
     if not data.startswith(SPM_MAGIC):
         raise ValueError('Format .spm tidak dikenali (bukan SPM VER-2.02).')
-
     num_pages, = struct.unpack_from('<i', data, len(SPM_MAGIC))
     off = len(SPM_MAGIC) + 4
     pages = []
@@ -150,25 +150,25 @@ def parse_replaytitle_spm(data: bytes) -> dict:
             'flag': flag,
             'chips': chips,
         })
+    return {'pages': pages, 'tail_raw': data[off:]}
 
-    # Bagian ekor: daftar tekstur + animasi frame -> page_idx
-    tail_raw = data[off:]
+
+def parse_replaytitle_spm(data: bytes) -> dict:
+    """Parse replaytitle.spm secara lossless (termasuk peta frame_pages)."""
+    parsed = parse_spm_pages(data)
+    tail_raw = parsed['tail_raw']
     tex_count, = struct.unpack_from('<i', tail_raw, 0)
     toff = 4
     for _ in range(tex_count):
         nul = tail_raw.index(b'\x00', toff)
         toff = nul + 1
-    num_anims, num_frames = struct.unpack_from('<2i', tail_raw, toff)
+    _num_anims, num_frames = struct.unpack_from('<2i', tail_raw, toff)
     foff = toff + 8
-    frame_pages = [
+    parsed['frame_pages'] = [
         struct.unpack_from('<i', tail_raw, foff + fi * 21 + 17)[0]
         for fi in range(num_frames)
     ]
-    return {
-        'pages': pages,
-        'tail_raw': tail_raw,
-        'frame_pages': frame_pages,
-    }
+    return parsed
 
 
 def build_replaytitle_spm(parsed: dict) -> bytes:
@@ -652,3 +652,298 @@ def sync_exefs_outputs(
 
     copied.extend(mirror_plain_file(src, 'main', extra_dirs, log=log))
     return copied
+
+
+# =====================================================================
+# 5. Extract & Build Judul Music Mode (bgmname + playbgmname + bgmtitle)
+# =====================================================================
+def _bgm_spm_slots(parsed_spm: dict, pitch: int, y_limit: int, skip_size: tuple[int, int]):
+    """Ambil ke-38 slot aktif yang terurut menurut pita vertikal (sy1 // pitch)."""
+    found = []
+    for pi, pg in enumerate(parsed_spm['pages']):
+        if pg['nchips'] == 0 or not pg['chips']:
+            continue
+        ch = pg['chips'][-1]
+        tex_idx = ch['pre28'][0]
+        if tex_idx != 0 or ch['sy1'] >= y_limit:
+            continue
+        if (pg['pw'], pg['ph']) == skip_size:
+            continue
+        found.append((ch['sy1'] // pitch, pi))
+    found.sort()
+    return found
+
+
+def _load_bgm_translations() -> dict[int, str]:
+    out: dict[int, str] = {}
+    patch_bgm = BASE / 'DC4FD_Indo_Patch' / 'romfs' / 'Config' / 'bgm.datu8'
+    orig_bgm = BASE / 'romfs' / 'Config' / 'bgm.datu8'
+    if patch_bgm.is_file() and orig_bgm.is_file():
+        _, orig_rows = uit.datu8_parse(orig_bgm.read_bytes())
+        _, mod_rows = uit.datu8_parse(patch_bgm.read_bytes())
+        for idx, (ro, rm) in enumerate(zip(orig_rows, mod_rows)):
+            jp = uit.split_string_bytes(ro[1])[0].decode('utf-8', 'replace')
+            tr = uit.split_string_bytes(rm[1])[0].decode('utf-8', 'replace')
+            if tr and tr != jp:
+                out[idx] = tr
+
+    csv_fallback = BASE / 'scratch' / 'translated' / 'ui_strings_config.csv'
+    if csv_fallback.is_file():
+        with open(csv_fallback, 'r', encoding='utf-8-sig', newline='') as f:
+            for r in csv.DictReader(f):
+                if (r.get('file') or '').strip() != 'bgm.datu8':
+                    continue
+                tr = (r.get('indonesian_translation') or '').strip()
+                if tr:
+                    out.setdefault(int(r['row_index']), tr)
+    return out
+
+
+def extract_bgm_titles_csv(
+    csv_out: str | Path = DEFAULT_BGM_CSV,
+    preserve_existing: bool = True,
+    romfs_dir: str | Path | None = None,
+    log=print,
+) -> Path:
+    """Ekstrak semua 38 judul lagu Music Mode ke CSV agar bisa diedit & ditest warnanya."""
+    csv_path = Path(csv_out)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    src_romfs = Path(romfs_dir) if romfs_dir else (BASE / 'romfs')
+
+    bgm_p = src_romfs / 'Config' / 'bgm.datu8'
+    mm_p = src_romfs / 'Config' / 'musicmode.datu8'
+    bn_spm_p = src_romfs / 'System' / 'bgmname.spm'
+    pb_spm_p = src_romfs / 'System' / 'playbgmname.spm'
+    bt_spm_p = src_romfs / 'System' / 'bgmtitle.spm'
+    for p in (bgm_p, mm_p, bn_spm_p, pb_spm_p, bt_spm_p):
+        if not p.is_file():
+            raise FileNotFoundError(f'File Music Mode tidak ditemukan: {p}')
+
+    _, brows = uit.datu8_parse(bgm_p.read_bytes())
+    _, mrows = uit.datu8_parse(mm_p.read_bytes())
+    mm_indices = [struct.unpack_from('<i', r[1])[0] for r in mrows]
+
+    bn_slots = _bgm_spm_slots(parse_spm_pages(bn_spm_p.read_bytes()), 100, 3850, (600, 60))
+    pb_slots = _bgm_spm_slots(parse_spm_pages(pb_spm_p.read_bytes()), 100, 3850, (600, 60))
+    bt_slots = _bgm_spm_slots(parse_spm_pages(bt_spm_p.read_bytes()), 40, 1530, (375, 44))
+    if not (len(mm_indices) == len(bn_slots) == len(pb_slots) == len(bt_slots)):
+        raise ValueError(
+            f'Jumlah slot Music Mode tidak cocok: mm={len(mm_indices)} '
+            f'bn={len(bn_slots)} pb={len(pb_slots)} bt={len(bt_slots)}'
+        )
+
+    existing = _load_existing_csv_map(csv_path, 'slot_idx', 'indonesian_translation') if preserve_existing else {}
+    known_tr = _load_bgm_translations()
+
+    rows_out = []
+    for slot_idx, bi in enumerate(mm_indices):
+        bgm_id = uit.split_string_bytes(brows[bi][0])[0].decode('utf-8', 'replace')
+        jp = uit.split_string_bytes(brows[bi][1])[0].decode('utf-8', 'replace')
+        tr = existing.get(str(slot_idx)) or known_tr.get(bi) or jp
+        rows_out.append({
+            'slot_idx': str(slot_idx),
+            'bgm_row': str(bi),
+            'bgm_id': bgm_id,
+            'bn_page': str(bn_slots[slot_idx][1]),
+            'pb_page': str(pb_slots[slot_idx][1]),
+            'bt_page': str(bt_slots[slot_idx][1]),
+            'japanese_title': jp,
+            'indonesian_translation': tr,
+        })
+
+    fields = [
+        'slot_idx', 'bgm_row', 'bgm_id', 'bn_page', 'pb_page',
+        'bt_page', 'japanese_title', 'indonesian_translation',
+    ]
+    with open(csv_path, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows_out)
+
+    log(f'[OK] Extract Judul BGM Mode: {len(rows_out)} lagu diekspor -> {csv_path}')
+    return csv_path
+
+
+def _render_glyph(text: str, font_file: str, start_size: int, min_size: int, max_width: int,
+                  fill: tuple, stroke_width: int = 0, stroke_fill: tuple | None = None):
+    dummy = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    ddraw = ImageDraw.Draw(dummy)
+    chosen_font, chosen_bbox, chosen_w = None, None, 0
+    for sz in range(start_size, min_size - 1, -1):
+        font = ImageFont.truetype(font_file, sz)
+        bbox = ddraw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
+        w = bbox[2] - bbox[0]
+        chosen_font, chosen_bbox, chosen_w = font, bbox, w
+        if w <= max_width or sz == min_size:
+            break
+    tmp = Image.new('RGBA', (max(chosen_w + 40, 64), 84), (0, 0, 0, 0))
+    tdraw = ImageDraw.Draw(tmp)
+    tdraw.text(
+        (10 - chosen_bbox[0], 10 - chosen_bbox[1]),
+        text,
+        font=chosen_font,
+        fill=fill,
+        stroke_width=stroke_width,
+        stroke_fill=stroke_fill,
+    )
+    tb = tmp.getbbox()
+    return tmp.crop(tb) if tb else tmp.crop((0, 0, 1, 1))
+
+
+def build_bgm_titles(
+    csv_path: str | Path = DEFAULT_BGM_CSV,
+    out_patch: str | Path = BASE / 'DC4FD_Indo_Patch',
+    romfs_dir: str | Path | None = None,
+    font_path: str | None = None,
+    sync_switchrecomp: bool = False,
+    switchrecomp_dir: str | Path | None = None,
+    sync_eden: bool = False,
+    eden_romfs_dir: str | Path | None = None,
+    png_edited_dir: str | Path | None = None,
+    extra_dirs=None,
+    log=print,
+) -> dict:
+    """Render semua 38 judul lagu Music Mode sesuai warna font asli (kotak biru & kotak putih)."""
+    csv_p = Path(csv_path)
+    if not csv_p.is_file():
+        raise FileNotFoundError(f'CSV judul BGM tidak ditemukan: {csv_p}')
+    src_romfs = Path(romfs_dir) if romfs_dir else (BASE / 'romfs')
+    sys_dir = src_romfs / 'System'
+    font_file = find_font_path(font_path)
+
+    bn_spm = parse_spm_pages((sys_dir / 'bgmname.spm').read_bytes())
+    pb_spm = parse_spm_pages((sys_dir / 'playbgmname.spm').read_bytes())
+    bt_spm = parse_spm_pages((sys_dir / 'bgmtitle.spm').read_bytes())
+
+    bn_slots = _bgm_spm_slots(bn_spm, 100, 3850, (600, 60))
+    pb_slots = _bgm_spm_slots(pb_spm, 100, 3850, (600, 60))
+    bt_slots = _bgm_spm_slots(bt_spm, 40, 1530, (375, 44))
+
+    # Mulai dari kanvas asli lalu bersihkan area 38 pita lagu (bar merah bawah di playbgmname.png tetap utuh!)
+    with Image.open(sys_dir / 'bgmname.png') as im:
+        bn_canvas = im.convert('RGBA')
+    with Image.open(sys_dir / 'playbgmname.png') as im:
+        pb_canvas = im.convert('RGBA')
+    with Image.open(sys_dir / 'bgmtitle.png') as im:
+        bt_canvas = im.convert('RGBA')
+
+    clear_big = Image.new('RGBA', (1440, 3850), (0, 0, 0, 0))
+    bn_canvas.paste(clear_big, (0, 0))
+    pb_canvas.paste(clear_big, (0, 0))
+    bt_canvas.paste(Image.new('RGBA', (375, 1530), (0, 0, 0, 0)), (0, 0))
+
+    with open(csv_p, 'r', encoding='utf-8-sig', newline='') as f:
+        csv_rows = list(csv.DictReader(f))
+
+    count = 0
+    for r in csv_rows:
+        slot_idx = int(r['slot_idx'])
+        band = bn_slots[slot_idx][0]
+        bn_pg_i = bn_slots[slot_idx][1]
+        pb_pg_i = pb_slots[slot_idx][1]
+        bt_pg_i = bt_slots[slot_idx][1]
+
+        jp = (r.get('japanese_title') or '').strip()
+        tr = (r.get('indonesian_translation') or '').strip()
+        text = tr if tr else jp
+        if text:
+            count += 1
+
+        # 1) Kotak biru & bar aktif merah: teks PUTIH (255,255,255,255) + outline BIRU (84,139,254,255) 2px
+        g_big = _render_glyph(
+            text, font_file, start_size=34, min_size=18, max_width=1140,
+            fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(84, 139, 254, 255),
+        )
+        bw, bh = g_big.size
+        bx1 = max(20, (1440 - bw) // 2)
+        by1 = max(0, band * 100 + 62 - (bh // 2))
+        bx2, by2 = bx1 + bw, by1 + bh
+        bn_canvas.alpha_composite(g_big, (bx1, by1))
+        pb_canvas.alpha_composite(g_big, (bx1, by1))
+
+        bl, bt_v = -(bw // 2), -(bh // 2)
+        br, bb = bl + bw, bt_v + bh
+
+        pg_bn = bn_spm['pages'][bn_pg_i]
+        pg_bn['pw'], pg_bn['ph'] = bw, bh
+        pg_bn['l'], pg_bn['t'], pg_bn['r'], pg_bn['b'] = bl, bt_v, br, bb
+        pg_bn['chips'][0]['pre28'][1:7] = [bl, bt_v, br, bb, bw, bh]
+        pg_bn['chips'][0]['sx1'], pg_bn['chips'][0]['sy1'], pg_bn['chips'][0]['sx2'], pg_bn['chips'][0]['sy2'] = bx1, by1, bx2, by2
+
+        pg_pb = pb_spm['pages'][pb_pg_i]
+        if len(pg_pb['chips']) >= 2:
+            ch_txt = pg_pb['chips'][1]
+            ch_txt['pre28'][1:7] = [bl, bt_v, br, bb, bw, bh]
+            ch_txt['sx1'], ch_txt['sy1'], ch_txt['sx2'], ch_txt['sy2'] = bx1, by1, bx2, by2
+
+        # 2) Kotak putih bawah (bgmtitle): teks BIRU TUA / INDIGO (37,25,192,255), rata KIRI di kotak putih
+        g_sm = _render_glyph(
+            text, font_file, start_size=19, min_size=11, max_width=345,
+            fill=(37, 25, 192, 255), stroke_width=0,
+        )
+        sw, sh = g_sm.size
+        sx1 = max(6, (375 - sw) // 2)
+        sy1 = max(0, band * 40 + 27 - (sh // 2))
+        sx2, sy2 = sx1 + sw, sy1 + sh
+        bt_canvas.alpha_composite(g_sm, (sx1, sy1))
+
+        st_v = -(sh // 2)
+        sb_v = st_v + sh
+        pg_bt = bt_spm['pages'][bt_pg_i]
+        pg_bt['pw'], pg_bt['ph'] = sw, sh
+        pg_bt['l'], pg_bt['t'], pg_bt['r'], pg_bt['b'] = 0, st_v, sw, sb_v
+        pg_bt['chips'][0]['pre28'][1:7] = [0, st_v, sw, sb_v, sw, sh]
+        pg_bt['chips'][0]['sx1'], pg_bt['chips'][0]['sy1'], pg_bt['chips'][0]['sx2'], pg_bt['chips'][0]['sy2'] = sx1, sy1, sx2, sy2
+
+    bn_spm_b = build_replaytitle_spm(bn_spm)
+    pb_spm_b = build_replaytitle_spm(pb_spm)
+    bt_spm_b = build_replaytitle_spm(bt_spm)
+
+    png_ed = Path(png_edited_dir) if png_edited_dir else (BASE / 'png_work' / 'edited')
+    png_ed.mkdir(parents=True, exist_ok=True)
+    bn_canvas.save(png_ed / 'bgmname.png', format='PNG')
+    pb_canvas.save(png_ed / 'playbgmname.png', format='PNG')
+    bt_canvas.save(png_ed / 'bgmtitle.png', format='PNG')
+
+    stage = BASE / 'scratch' / 'bgm_title_out'
+    stage.mkdir(parents=True, exist_ok=True)
+    bn_canvas.save(stage / 'bgmname.png', format='PNG')
+    pb_canvas.save(stage / 'playbgmname.png', format='PNG')
+    bt_canvas.save(stage / 'bgmtitle.png', format='PNG')
+    (stage / 'bgmname.spm').write_bytes(bn_spm_b)
+    (stage / 'playbgmname.spm').write_bytes(pb_spm_b)
+    (stage / 'bgmtitle.spm').write_bytes(bt_spm_b)
+
+    out_files = [
+        'bgmname.png', 'bgmname.spm',
+        'playbgmname.png', 'playbgmname.spm',
+        'bgmtitle.png', 'bgmtitle.spm',
+    ]
+    targets = []
+
+    def _copy_all(dst_dir: Path):
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        for fn in out_files:
+            shutil.copy2(stage / fn, dst_dir / fn)
+        targets.append(str(dst_dir))
+
+    _copy_all(Path(out_patch) / 'romfs' / 'System')
+
+    if sync_switchrecomp:
+        sr_dir = Path(switchrecomp_dir) if (switchrecomp_dir and str(switchrecomp_dir).strip()) else default_switchrecomp_indo()
+        if sr_dir and sr_dir.is_dir():
+            pm_dir = sr_dir / 'assets' / 'romfs' / 'System' / 'Menu' / 'Pemutar Musik'
+            _copy_all(pm_dir if pm_dir.is_dir() else (sr_dir / 'assets' / 'romfs' / 'System'))
+
+    if sync_eden:
+        ed_root = Path(eden_romfs_dir) if (eden_romfs_dir and str(eden_romfs_dir).strip()) else default_eden_romfs()
+        if ed_root.parent.is_dir() or (eden_romfs_dir and str(eden_romfs_dir).strip()):
+            _copy_all(ed_root / 'System')
+
+    for fn in out_files:
+        targets.extend(mirror_patch_file(stage / fn, Path('System') / fn, extra_dirs, log=lambda *a: None))
+
+    log(f'[OK] Build Judul BGM Mode: {count}/{len(csv_rows)} lagu (bgmname + playbgmname + bgmtitle, {Path(font_file).name})')
+    for t in targets:
+        log(f'     -> {t}')
+    return {'files': out_files, 'count': count, 'total': len(csv_rows), 'targets': targets}

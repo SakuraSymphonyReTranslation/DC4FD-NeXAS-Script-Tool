@@ -28,8 +28,8 @@ class NeXASGUI(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("NeXAS Script Tool - (D.C.4 FD / Aquarium)")
-        self.geometry("880x760")
-        self.minsize(780, 640)
+        self.geometry("880x810")
+        self.minsize(780, 680)
 
         # Style configuration (Modern Dark Theme)
         self.configure(bg="#1e1e24")
@@ -595,10 +595,10 @@ class NeXASGUI(tk.Tk):
         # --- 1. Judul Scenario (replaytitle.png + .spm) ---
         ttk.Label(panel, text="1. Judul Scenario (System/replaytitle.png + .spm):", style="Header.TLabel").grid(row=3, column=0, columnspan=4, sticky="w", pady=(2, 2))
         self.sn_scen_csv_var = tk.StringVar(value=str(base_dir / "scratch" / "scenario_titles.csv"))
-        tk.Entry(panel, textvariable=self.sn_scen_csv_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=4, column=0, sticky="ew", padx=(0, 4), pady=(0, 6))
-        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_scen_csv_var, [("CSV Files", "*.csv")])).grid(row=4, column=1, padx=(0, 8), pady=(0, 6))
+        tk.Entry(panel, textvariable=self.sn_scen_csv_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=4, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
+        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_scen_csv_var, [("CSV Files", "*.csv")])).grid(row=4, column=1, padx=(0, 8), pady=(0, 4))
         scen_btns = tk.Frame(panel, bg="#282932")
-        scen_btns.grid(row=4, column=2, columnspan=2, sticky="ew", pady=(0, 6))
+        scen_btns.grid(row=4, column=2, columnspan=2, sticky="ew", pady=(0, 4))
         scen_btns.columnconfigure((0, 1, 2), weight=1)
         self.btn_sn_ext_scen = ttk.Button(scen_btns, text="Extract Judul -> CSV", style="Primary.TButton", command=self.run_sn_extract_titles)
         self.btn_sn_ext_scen.grid(row=0, column=0, sticky="ew", padx=2)
@@ -606,13 +606,27 @@ class NeXASGUI(tk.Tk):
         self.btn_sn_bld_scen.grid(row=0, column=1, sticky="ew", padx=2)
         ttk.Button(scen_btns, text="Buka CSV", style="Browse.TButton", command=lambda: self.open_local_file(self.sn_scen_csv_var.get())).grid(row=0, column=2, sticky="ew", padx=2)
 
-        # --- 2. Notif Error Merah & Hijau dari Skrip Sistem (.binu8) ---
-        ttk.Label(panel, text="2. Notif Error Merah & Info Hijau Skrip Sistem (replaymode, eventmode, title, system):", style="Header.TLabel").grid(row=5, column=0, columnspan=4, sticky="w", pady=(2, 2))
+        # --- 2. Judul Musik / BGM Mode (bgmname + playbgmname + bgmtitle) ---
+        ttk.Label(panel, text="2. Judul Musik / BGM Mode (bgmname, playbgmname, bgmtitle):", style="Header.TLabel").grid(row=5, column=0, columnspan=4, sticky="w", pady=(2, 2))
+        self.sn_bgm_csv_var = tk.StringVar(value=str(base_dir / "scratch" / "bgm_titles.csv"))
+        tk.Entry(panel, textvariable=self.sn_bgm_csv_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=6, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
+        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_bgm_csv_var, [("CSV Files", "*.csv")])).grid(row=6, column=1, padx=(0, 8), pady=(0, 4))
+        bgm_btns = tk.Frame(panel, bg="#282932")
+        bgm_btns.grid(row=6, column=2, columnspan=2, sticky="ew", pady=(0, 4))
+        bgm_btns.columnconfigure((0, 1, 2), weight=1)
+        self.btn_sn_ext_bgm = ttk.Button(bgm_btns, text="Extract BGM -> CSV", style="Primary.TButton", command=self.run_sn_extract_bgm)
+        self.btn_sn_ext_bgm.grid(row=0, column=0, sticky="ew", padx=2)
+        self.btn_sn_bld_bgm = ttk.Button(bgm_btns, text="Build BGM PNG+SPM", style="Primary.TButton", command=self.run_sn_build_bgm)
+        self.btn_sn_bld_bgm.grid(row=0, column=1, sticky="ew", padx=2)
+        ttk.Button(bgm_btns, text="Buka CSV", style="Browse.TButton", command=lambda: self.open_local_file(self.sn_bgm_csv_var.get())).grid(row=0, column=2, sticky="ew", padx=2)
+
+        # --- 3. Notif Error Merah & Hijau dari Skrip Sistem (.binu8) ---
+        ttk.Label(panel, text="3. Notif Error Merah & Info Hijau Skrip Sistem (replaymode, eventmode, title, system):", style="Header.TLabel").grid(row=7, column=0, columnspan=4, sticky="w", pady=(2, 2))
         self.sn_sys_csv_var = tk.StringVar(value=str(base_dir / "scratch" / "system_notifications.csv"))
-        tk.Entry(panel, textvariable=self.sn_sys_csv_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=6, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
-        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_sys_csv_var, [("CSV Files", "*.csv")])).grid(row=6, column=1, padx=(0, 8), pady=(0, 4))
+        tk.Entry(panel, textvariable=self.sn_sys_csv_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=8, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
+        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_sys_csv_var, [("CSV Files", "*.csv")])).grid(row=8, column=1, padx=(0, 8), pady=(0, 4))
         sys_btns = tk.Frame(panel, bg="#282932")
-        sys_btns.grid(row=6, column=2, columnspan=2, sticky="ew", pady=(0, 4))
+        sys_btns.grid(row=8, column=2, columnspan=2, sticky="ew", pady=(0, 4))
         sys_btns.columnconfigure((0, 1, 2), weight=1)
         self.btn_sn_ext_sys = ttk.Button(sys_btns, text="Extract Notif -> CSV", style="Primary.TButton", command=self.run_sn_extract_sysnotif)
         self.btn_sn_ext_sys.grid(row=0, column=0, sticky="ew", padx=2)
@@ -620,22 +634,22 @@ class NeXASGUI(tk.Tk):
         self.btn_sn_app_sys.grid(row=0, column=1, sticky="ew", padx=2)
         ttk.Button(sys_btns, text="Buka CSV", style="Browse.TButton", command=lambda: self.open_local_file(self.sn_sys_csv_var.get())).grid(row=0, column=2, sticky="ew", padx=2)
 
-        ttk.Label(panel, text="Output Folder Script_Mod (default: romfs/Script_Mod):", font=("Segoe UI", 8)).grid(row=7, column=0, sticky="w", pady=(0, 4))
+        ttk.Label(panel, text="Output Folder Script_Mod (default: romfs/Script_Mod):", font=("Segoe UI", 8)).grid(row=9, column=0, sticky="w", pady=(0, 4))
         self.sn_script_mod_var = tk.StringVar(value=str(base_dir / "romfs" / "Script_Mod"))
-        tk.Entry(panel, textvariable=self.sn_script_mod_var, font=("Segoe UI", 8), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=7, column=2, sticky="ew", padx=(0, 4), pady=(0, 6))
-        ttk.Button(panel, text="Folder...", style="Browse.TButton", command=lambda: self.browse_folder(self.sn_script_mod_var)).grid(row=7, column=3, sticky="w", pady=(0, 6))
+        tk.Entry(panel, textvariable=self.sn_script_mod_var, font=("Segoe UI", 8), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=9, column=2, sticky="ew", padx=(0, 4), pady=(0, 4))
+        ttk.Button(panel, text="Folder...", style="Browse.TButton", command=lambda: self.browse_folder(self.sn_script_mod_var)).grid(row=9, column=3, sticky="w", pady=(0, 4))
 
-        # --- 3. Notif Hijau Pojok Kiri Bawah & Error Sistem ExeFS (main) ---
-        ttk.Label(panel, text="3. Notif Hijau Pojok Kiri Bawah & Error ExeFS (sumber main, CSV, dan folder output):", style="Header.TLabel").grid(row=8, column=0, columnspan=4, sticky="w", pady=(2, 2))
+        # --- 4. Notif Hijau Pojok Kiri Bawah & Error Sistem ExeFS (main) ---
+        ttk.Label(panel, text="4. Notif Hijau Pojok Kiri Bawah & Error ExeFS (sumber main, CSV, dan folder output):", style="Header.TLabel").grid(row=10, column=0, columnspan=4, sticky="w", pady=(2, 2))
         self.sn_exefs_dump_var = tk.StringVar(value=str(base_dir / "scratch" / "exefs_dump"))
-        tk.Entry(panel, textvariable=self.sn_exefs_dump_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=9, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
+        tk.Entry(panel, textvariable=self.sn_exefs_dump_var, font=("Segoe UI", 9), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=11, column=0, sticky="ew", padx=(0, 4), pady=(0, 4))
         sn_ex_btn = tk.Frame(panel, bg="#282932")
-        sn_ex_btn.grid(row=9, column=1, sticky="w", padx=(0, 8), pady=(0, 4))
+        sn_ex_btn.grid(row=11, column=1, sticky="w", padx=(0, 8), pady=(0, 4))
         ttk.Button(sn_ex_btn, text="Dir", style="Browse.TButton", command=lambda: self.browse_folder(self.sn_exefs_dump_var)).pack(side="left", padx=1)
         ttk.Button(sn_ex_btn, text="File", style="Browse.TButton", command=lambda: self.browse_file(self.sn_exefs_dump_var, [("NSO main", "*"), ("Semua", "*.*")])).pack(side="left", padx=1)
 
         ex_btns = tk.Frame(panel, bg="#282932")
-        ex_btns.grid(row=9, column=2, columnspan=2, sticky="ew", pady=(0, 4))
+        ex_btns.grid(row=11, column=2, columnspan=2, sticky="ew", pady=(0, 4))
         ex_btns.columnconfigure((0, 1, 2), weight=1)
         self.btn_sn_ext_exefs = ttk.Button(ex_btns, text="Extract/Scan ExeFS", style="Browse.TButton", command=self.run_sn_extract_exefs)
         self.btn_sn_ext_exefs.grid(row=0, column=0, sticky="ew", padx=2)
@@ -644,21 +658,21 @@ class NeXASGUI(tk.Tk):
         ttk.Button(ex_btns, text="Buka CSV", style="Browse.TButton", command=lambda: self.open_local_file(self.sn_exefs_csv_var.get())).grid(row=0, column=2, sticky="ew", padx=2)
 
         self.sn_exefs_csv_var = tk.StringVar(value=str(base_dir / "scratch" / "exefs_messages.csv"))
-        tk.Entry(panel, textvariable=self.sn_exefs_csv_var, font=("Segoe UI", 8), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=10, column=0, sticky="ew", padx=(0, 4), pady=(0, 8))
-        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_exefs_csv_var, [("CSV Files", "*.csv")])).grid(row=10, column=1, padx=(0, 8), pady=(0, 8))
+        tk.Entry(panel, textvariable=self.sn_exefs_csv_var, font=("Segoe UI", 8), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=12, column=0, sticky="ew", padx=(0, 4), pady=(0, 6))
+        ttk.Button(panel, text="CSV...", style="Browse.TButton", command=lambda: self.browse_file(self.sn_exefs_csv_var, [("CSV Files", "*.csv")])).grid(row=12, column=1, padx=(0, 8), pady=(0, 6))
 
         self.sn_exefs_out_var = tk.StringVar(value=str(base_dir / "scratch" / "exefs_patch"))
-        tk.Entry(panel, textvariable=self.sn_exefs_out_var, font=("Segoe UI", 8), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=10, column=2, sticky="ew", padx=(0, 4), pady=(0, 8))
-        ttk.Button(panel, text="Out...", style="Browse.TButton", command=lambda: self.browse_folder(self.sn_exefs_out_var)).grid(row=10, column=3, sticky="w", pady=(0, 8))
+        tk.Entry(panel, textvariable=self.sn_exefs_out_var, font=("Segoe UI", 8), bg="#1e1e24", fg="#ffffff", insertbackground="white", bd=1, relief="solid").grid(row=12, column=2, sticky="ew", padx=(0, 4), pady=(0, 6))
+        ttk.Button(panel, text="Out...", style="Browse.TButton", command=lambda: self.browse_folder(self.sn_exefs_out_var)).grid(row=12, column=3, sticky="w", pady=(0, 6))
 
-        # --- 4. Gabungkan Jadi Patch Utuh ---
+        # --- 5. Gabungkan Jadi Patch Utuh ---
         self.btn_sn_full = ttk.Button(panel, text="Gabungkan Semua -> Build Patch Utuh!", style="Primary.TButton", command=lambda: self.notebook.select(self.tab_build))
-        self.btn_sn_full.grid(row=11, column=0, columnspan=4, sticky="ew", pady=(2, 4))
+        self.btn_sn_full.grid(row=13, column=0, columnspan=4, sticky="ew", pady=(2, 2))
 
         hint = ttk.Label(panel, text=(
             "Semua path otomatis memakai default dan dapat diubah ke folder kustom / SwitchRECOMP (mis. .../languages/indo/translations/source).\n"
             "Alur: Extract -> Buka & edit CSV ('indonesian_translation') -> Build/Apply -> tab 'Build Patch Lengkap'."))
-        hint.grid(row=12, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        hint.grid(row=14, column=0, columnspan=4, sticky="w", pady=(2, 0))
         hint.configure(foreground="#adb5bd", font=("Segoe UI", 8))
 
         panel.columnconfigure(0, weight=1)
@@ -706,6 +720,42 @@ class NeXASGUI(tk.Tk):
             )
             messagebox.showinfo("Sukses", f"Judul scenario selesai dirender ({res['translated']}/{res['total']})!\n\nPNG & SPM disimpan ke {len(res['targets'])} lokasi.")
         self.ui_thread(self.btn_sn_bld_scen, "Rendering replaytitle.png & .spm...", task)
+
+    def run_sn_extract_bgm(self):
+        csv_p = self.sn_bgm_csv_var.get().strip()
+        romfs_p = self.sn_romfs_var.get().strip() or None
+        extra_raw = self.sn_extra_var.get().strip()
+        def task():
+            self.log(f"[*] Extract Judul BGM Mode ({romfs_p or 'romfs'}) -> {csv_p} ...")
+            out = scenario_title_tool.extract_bgm_titles_csv(csv_p, preserve_existing=True, romfs_dir=romfs_p, log=self.log)
+            scenario_title_tool.mirror_plain_file(out, out.name, extra_raw, log=self.log)
+            messagebox.showinfo("Sukses", f"Judul BGM Mode diekspor ke:\n{out}\n\nEdit kolom 'indonesian_translation', lalu klik 'Build BGM PNG+SPM'.")
+        self.ui_thread(self.btn_sn_ext_bgm, "Extracting judul BGM Mode...", task)
+
+    def run_sn_build_bgm(self):
+        csv_p = self.sn_bgm_csv_var.get().strip()
+        romfs_p = self.sn_romfs_var.get().strip() or None
+        out_patch = self.sn_out_patch_var.get().strip() or str(Path(os.getcwd()) / "DC4FD_Indo_Patch")
+        sr = self.sn_sync_sr_var.get()
+        sr_dir = self.sn_sr_dir_var.get().strip() or None
+        ed = self.sn_sync_eden_var.get()
+        ed_romfs = self.sn_eden_romfs_var.get().strip() or None
+        extra_raw = self.sn_extra_var.get().strip()
+        def task():
+            self.log(f"[*] Rendering ulang bgmname / playbgmname / bgmtitle -> {out_patch} ...")
+            res = scenario_title_tool.build_bgm_titles(
+                csv_path=csv_p,
+                out_patch=out_patch,
+                romfs_dir=romfs_p,
+                sync_switchrecomp=sr,
+                switchrecomp_dir=sr_dir,
+                sync_eden=ed,
+                eden_romfs_dir=ed_romfs,
+                extra_dirs=extra_raw,
+                log=self.log,
+            )
+            messagebox.showinfo("Sukses", f"Judul BGM Mode selesai dirender ({res['count']}/{res['total']} lagu)!\n\nPNG & SPM disimpan ke {len(res['targets'])} lokasi.")
+        self.ui_thread(self.btn_sn_bld_bgm, "Rendering BGM PNG & SPM...", task)
 
     def run_sn_extract_sysnotif(self):
         csv_p = self.sn_sys_csv_var.get().strip()

@@ -122,8 +122,9 @@ Fungsi Tiap Tombol & Outputnya:
 -------------------------------------------------------------------------------
 TAB 4: Scenario & Notifikasi
 -------------------------------------------------------------------------------
-Tujuan: Mengelola 3 bagian notifikasi & judul yang sebelumnya terpisah:
+Tujuan: Mengelola 4 bagian notifikasi & judul yang sebelumnya terpisah:
   - Judul Scenario di Scenario Mode (System/replaytitle.png + replaytitle.spm)
+  - Judul Musik / BGM Mode (System/bgmname + playbgmname + bgmtitle .png/.spm)
   - Notifikasi error merah & info hijau dari skrip sistem (.binu8)
   - Notifikasi hijau pojok kiri bawah & error sistem dari ExeFS (main)
 
@@ -140,6 +141,7 @@ Pengaturan Lokasi (default -> bisa diubah manual):
   * Eden ExeFS                 : default %APPDATA%\eden\exefs\010081E0161B2000
   * Salinan Ekstra (;)         : opsional, salin hasil ke folder tambahan lain.
 - CSV Judul Scenario           : default scratch/scenario_titles.csv.
+- CSV Judul BGM Mode           : default scratch/bgm_titles.csv.
 - CSV Notif Sistem (.binu8)    : default scratch/system_notifications.csv.
 - Output Folder Script_Mod     : default romfs/Script_Mod.
 - ExeFS Sumber / CSV / Output  : default scratch/exefs_dump,
@@ -167,7 +169,19 @@ Fungsi Tiap Tombol & Outputnya:
    - <Folder Patch Tujuan>/romfs/System/replaytitle.png & replaytitle.spm
    - (+ SwitchRECOMP / Eden bila dicentang)
 
-3. Extract Notif -> CSV
+3. Extract BGM -> CSV & Build BGM PNG+SPM
+   - Extract BGM -> CSV mengekspor ke-38 lagu Music Mode dari bgm.datu8 +
+     musicmode.datu8 ke scratch/bgm_titles.csv (terisi otomatis bila sudah
+     ada di bgm.datu8 terjemahan).
+   - Build BGM PNG+SPM merender ulang semua 38 judul lagu sesuai warna aslinya:
+     * bgmname.png & playbgmname.png (+ .spm): teks PUTIH solid dengan garis
+       tepi BIRU (#548BFE) 2px untuk bar biru & bar aktif merah muda.
+     * bgmtitle.png (+ .spm): teks BIRU TUA / INDIGO (#2519C0) rata kiri untuk
+       kotak putih pemutar musik di bagian bawah.
+     Output: png_work/edited/, scratch/bgm_title_out/, <Patch>/romfs/System/,
+     (+ SwitchRECOMP Pemutar Musik / Eden / Salinan Ekstra bila aktif).
+
+4. Extract Notif -> CSV
    Mengekstrak string dari 5 skrip sistem non-cerita (replaymode.binu8,
    eventmode.binu8, title.binu8, system.binu8, k_system - kopi-.binu8) dengan
    label kategori (Notif Merah / Notif Hijau / Menu Sistem).

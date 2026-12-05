@@ -171,12 +171,16 @@ def build(args) -> int:
         else:
             print('[LEWATI] UI PNG : %s tidak ada / kosong (audit-png -> export-png -> edit)' % edited)
 
-        # Pastikan replaytitle.spm hasil build judul scenario ikut terpasang bersama replaytitle.png
-        staged_spm = BASE / 'scratch' / 'scenario_title_out' / 'replaytitle.spm'
-        if staged_spm.is_file() and (romfs / 'System' / 'replaytitle.png').is_file():
-            shutil.copy2(staged_spm, romfs / 'System' / 'replaytitle.spm')
-            print('[OK]    Judul Scenario SPM : replaytitle.spm -> %s' % (romfs / 'System'))
-            summary.append('Judul Scenario SPM : replaytitle.spm')
+        # Pastikan replaytitle.spm & BGM .spm hasil build judul ikut terpasang bersama PNG-nya
+        for stage_sub in ('scenario_title_out', 'bgm_title_out'):
+            st_dir = BASE / 'scratch' / stage_sub
+            if not st_dir.is_dir():
+                continue
+            for spm_f in sorted(st_dir.glob('*.spm')):
+                if (romfs / 'System' / spm_f.with_suffix('.png').name).is_file():
+                    shutil.copy2(spm_f, romfs / 'System' / spm_f.name)
+                    print('[OK]    Judul SPM : %s -> %s' % (spm_f.name, romfs / 'System'))
+                    summary.append('Judul SPM : %s' % spm_f.name)
 
     # ---------- 6. Video lirik OP Indonesia ----------
     if 'video' in only:
