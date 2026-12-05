@@ -158,9 +158,9 @@ Fungsi Tiap Tombol & Outputnya:
    Output: <CSV Judul Scenario>
 
 2. Build PNG & SPM
-   Merender ulang semua teks judul (putih ber-alpha agar di-tint engine) ke
-   kanvas 1199x16097 RGBA dengan penyesuaian ukuran font otomatis + memperbarui
-   koordinat & kotak tengah di replaytitle.spm.
+   Merender ulang semua teks judul (teks hitam solid dengan garis tepi putih 2px
+   sesuai gaya asli) ke kanvas 1199x16097 RGBA dengan penyesuaian ukuran font
+   otomatis + memperbarui koordinat & kotak tengah di replaytitle.spm.
    Output:
    - png_work/edited/replaytitle.png
    - scratch/scenario_title_out/replaytitle.png & replaytitle.spm (staging)

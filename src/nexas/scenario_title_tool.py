@@ -290,11 +290,11 @@ def extract_scenario_titles_csv(
     return csv_path
 
 
-def _measure_and_pick_font(draw: ImageDraw.ImageDraw, text: str, font_path: str, max_width: int):
+def _measure_and_pick_font(draw: ImageDraw.ImageDraw, text: str, font_path: str, max_width: int, stroke_width: int = 2):
     """Cari ukuran font terbesar (34 -> 18) yang lebarnya <= max_width."""
     for size in range(34, 17, -1):
         font = ImageFont.truetype(font_path, size)
-        bbox = draw.textbbox((0, 0), text, font=font)
+        bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke_width)
         w = bbox[2] - bbox[0]
         h = bbox[3] - bbox[1]
         if w <= max_width or size == 18:
@@ -359,14 +359,22 @@ def build_scenario_titles(
         slot_cy = (orig_sy1 + orig_sy2) // 2
         orig_sx1 = chip['sx1']
 
-        font, bbox, tw, th = _measure_and_pick_font(draw, text, font_file, max_width=max_width)
+        stroke_w = 2
+        font, bbox, tw, th = _measure_and_pick_font(draw, text, font_file, max_width=max_width, stroke_width=stroke_w)
         # Render ke kanvas sementara ukuran longgar lalu crop alpha-bbox tepat seperti sprite asli
         tmp_w = min(canvas_w - 10, max(tw + 40, 64))
-        tmp_h = 64
+        tmp_h = 68
         tmp = Image.new('RGBA', (tmp_w, tmp_h), (0, 0, 0, 0))
         tdraw = ImageDraw.Draw(tmp)
-        # PENTING: teks replaytitle.png asli berwarna putih (255,255,255,alpha); warna gelap di-tint engine.
-        tdraw.text((10 - bbox[0], 10 - bbox[1]), text, font=font, fill=(255, 255, 255, 255))
+        # Gaya asli replaytitle.png: teks hitam solid (0,0,0,255) dengan outline putih (255,255,255,255) 2px
+        tdraw.text(
+            (10 - bbox[0], 10 - bbox[1]),
+            text,
+            font=font,
+            fill=(0, 0, 0, 255),
+            stroke_width=stroke_w,
+            stroke_fill=(255, 255, 255, 255),
+        )
         tbbox = tmp.getbbox()
         if tbbox is None:
             continue

@@ -162,9 +162,10 @@ Button Functions & Outputs:
    Output: <Scenario Titles CSV>
 
 2. Build PNG & SPM
-   Re-renders all titles as white alpha-antialiased glyphs on a 1199x16097 RGBA
-   canvas (auto-shrinking font size if needed to fit the pink banner) and
-   updates sprite bounding boxes/UV rects in replaytitle.spm.
+   Re-renders all titles as solid black text with a 2px white outline (matching
+   the original style) on a 1199x16097 RGBA canvas (auto-shrinking font size if
+   needed to fit the pink banner) and updates sprite bounding boxes/UV rects in
+   replaytitle.spm.
    Output:
    - png_work/edited/replaytitle.png
    - scratch/scenario_title_out/replaytitle.png & replaytitle.spm (staging)
