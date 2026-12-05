@@ -202,7 +202,8 @@ def nso_parse(data: bytes):
                      'size': size, 'comp_size': comp_size if compressed else size,
                      'compressed': compressed})
     bss_size = struct.unpack_from('<I', data, 0x3C)[0]
-    return {'flags': flags, 'segs': segs, 'bss_size': bss_size}
+    build_id = data[0x40:0x60]
+    return {'flags': flags, 'segs': segs, 'bss_size': bss_size, 'build_id': build_id}
 
 
 def nso_decompress(data: bytes):
@@ -235,6 +236,8 @@ def nso_build_uncompressed(img: bytes, info: dict) -> bytes:
         if fo % 0x10:
             fo += 0x10 - (fo % 0x10)
     struct.pack_into('<I', hdr, 0x3C, info['bss_size'])
+    if info.get('build_id'):
+        hdr[0x40:0x60] = info['build_id']
     return bytes(hdr[:fo])
 
 
@@ -390,6 +393,33 @@ def write_guide(work_dir: str):
     with open(p, 'w', encoding='utf-8') as f:
         f.write(GUIDE + '\n')
     return p
+
+
+def scan_dump(dump_dir: str, csv_path: str, log=print) -> int:
+    img, is_nso, info, path = load_main_image(dump_dir, log=log)
+    if img is None:
+        log('[ERROR] Tidak menemukan main/main.bin/main.elf di %s' % dump_dir)
+        return 1
+    rows = _load_csv(csv_path)
+    log('File   : %s (%.1f MB)%s' % (path, os.path.getsize(path) / 1048576,
+                                      '  [NSO ter-dekompresi otomatis]' if is_nso else ''))
+    if is_nso:
+        for s in info['segs']:
+            log('   seg %-6s mem=0x%X size=0x%X %s' % (s['name'], s['mem_off'], s['size'],
+                                                        '(lz4)' if s['compressed'] else ''))
+    log('CSV    : %s (%d entri)' % (csv_path, len(rows)))
+    hits = find_hits(img, [(jp, idn) for jp, idn, _k in rows])
+    if not hits:
+        log('[TIDAK KETEMU] Tidak ada string dari CSV di dump ini.')
+        return 1
+    log('Ditemukan %d lokasi (offset pada image ter-dekompresi):' % len(hits))
+    for h in hits[:25]:
+        tr = next((i for jp, i, _k in rows if jp == h['term']), '')
+        status = 'TERJEMAHAN: %r' % tr if tr else '(kosong)'
+        log('  offset 0x%08X [%s] kunci=%r  %s' % (h['offset'], h['enc'], h['term'], status))
+    if len(hits) > 25:
+        log('  ... (%d lokasi lainnya tidak ditampilkan)' % (len(hits) - 25))
+    return 0
 
 
 def cmd_scan():

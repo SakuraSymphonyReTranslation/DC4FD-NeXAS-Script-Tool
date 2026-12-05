@@ -86,15 +86,18 @@ def parse_binu8(file_path):
 
     # Bytecode speaker map:
     # Pada engine NeXAS, pembicara dialog dipasangkan melalui opcode:
-    # (0, name_idx), (5, 1), (0, msg_idx)
+    # (0, name_idx), (5, 1), (0, msg_idx), (5, 1)
+    # Parameter kedua harus bertipe string (5, 1) dan bukan argumen angka (5, 0)
+    # seperti pada pemanggilan pesan error sistem (replaymode/eventmode/title) atau opsi pilihan.
     msg_to_speaker = {}
-    for i in range(len(codes) - 2):
-        if codes[i+1] == (5, 1) and codes[i][0] == 0 and codes[i+2][0] == 0:
+    for i in range(len(codes) - 3):
+        if codes[i+1] == (5, 1) and codes[i][0] == 0 and codes[i+2][0] == 0 and codes[i+3] == (5, 1):
             name_idx = codes[i][1]
             msg_idx = codes[i+2][1]
             if name_idx < len(strings) and msg_idx < len(strings):
                 name_str = strings[name_idx].strip()
-                if name_str and not is_asset_or_system_string(name_str) and len(name_str) <= 20:
+                msg_str = strings[msg_idx].strip()
+                if name_str and msg_str and not is_asset_or_system_string(name_str) and len(name_str) <= 20:
                     msg_to_speaker[msg_idx] = (name_idx, name_str)
 
     return {

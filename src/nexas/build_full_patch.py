@@ -171,6 +171,13 @@ def build(args) -> int:
         else:
             print('[LEWATI] UI PNG : %s tidak ada / kosong (audit-png -> export-png -> edit)' % edited)
 
+        # Pastikan replaytitle.spm hasil build judul scenario ikut terpasang bersama replaytitle.png
+        staged_spm = BASE / 'scratch' / 'scenario_title_out' / 'replaytitle.spm'
+        if staged_spm.is_file() and (romfs / 'System' / 'replaytitle.png').is_file():
+            shutil.copy2(staged_spm, romfs / 'System' / 'replaytitle.spm')
+            print('[OK]    Judul Scenario SPM : replaytitle.spm -> %s' % (romfs / 'System'))
+            summary.append('Judul Scenario SPM : replaytitle.spm')
+
     # ---------- 6. Video lirik OP Indonesia ----------
     if 'video' in only:
         vid = Path(args.video) if args.video else default_video()
@@ -222,12 +229,31 @@ def build(args) -> int:
 
     # ---------- Pasca-proses ----------
     if args.install:
-        install_edem(romfs)
+        custom_eden = getattr(args, 'eden_romfs_dir', None)
+        if custom_eden and str(custom_eden).strip():
+            dst_ed = Path(str(custom_eden).strip())
+            dst_ed.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(romfs, dst_ed, dirs_exist_ok=True)
+            print('[OK] Terpasang ke folder emulator pilihan: %s' % dst_ed)
+        else:
+            install_edem(romfs)
+    extra_raw = getattr(args, 'extra_out', None) or ''
+    if extra_raw and romfs.is_dir():
+        items = extra_raw.split(';') if isinstance(extra_raw, str) else list(extra_raw)
+        for raw_d in items:
+            s = str(raw_d).strip()
+            if not s:
+                continue
+            d = Path(s)
+            dst_romfs = d if d.name.lower() == 'romfs' else (d / 'romfs')
+            dst_romfs.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(romfs, dst_romfs, dirs_exist_ok=True)
+            print('[Ekstra] Patch romfs disalin -> %s' % dst_romfs)
     if args.zip:
         print('[...] Membuat 3 paket ZIP rilis (Atmosphere / Emulator / Ryujinx)...')
         subprocess.run([sys.executable, str(BASE / 'build_release_packages.py')], check=False)  # wrapper root
         zip_translation_patch(patch)
-    if args.install or args.zip:
+    if args.install or args.zip or extra_raw:
         print()
     print('Selesai. Patch siap dipasang (LayeredFS: atmosphere/contents, load/, atau mods/contents).')
     return 0
@@ -256,6 +282,10 @@ def main():
                    help='CSV terjemahan pesan info ExeFS')
     p.add_argument('--exefs-out', default=str(BASE / 'scratch' / 'exefs_patch'),
                    help='folder output main hasil patch ExeFS')
+    p.add_argument('--extra-out', default='',
+                   help='folder tambahan tujuan salinan romfs patch (pisah ;)')
+    p.add_argument('--eden-romfs-dir', default='',
+                   help='override folder romfs emulator untuk --install')
     args = p.parse_args()
     sys.exit(build(args))
 
